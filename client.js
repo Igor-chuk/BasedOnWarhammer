@@ -91,18 +91,19 @@ function menu(){
  crest(107,83,.86,gold);line(145,79,178,79,gold,1);
  label('Б Р А Т С Т В О    /    X I I I',199,79,13,cream);
  text('ПОСЛЕДНЯЯ',80,194,71,cream,'left','serif',1.5);text('ЛИТАНИЯ',76,279,94,gold,'left','serif',.5);
- line(84,345,542,345,gold+'79');label('ШЕСТЬ ГЛАВ    /    ОДИНОЧНАЯ КАМПАНИЯ',86,325,12,soft);
+ line(84,345,542,345,gold+'79');label('ШЕСТЬ ГЛАВ    /    ТРИДЦАТЬ ПРИКАЗОВ    /    1.1',86,325,12,soft);
  let y=382;
  if(saved){button(85,y,378,52,saved.won?'Итоги кампании':'Продолжить   •   '+ROM[Math.floor(saved.level/5)]+' / '+(saved.level%5+1),()=>{if(saved.won){run=structuredClone(saved);setMode('won')}else resume()},true);y+=62}
  button(85,y,378,52,'Новая кампания',()=>setMode('difficulty'),!saved);y+=63;
  button(85,y,378,49,'Управление',openHelp);y+=60;
  button(85,y,378,49,'Настройки',openOpts);label('ENTER    ВЫБОР     •     F11    ВЕСЬ ЭКРАН',85,669,12,soft);
+ button(822,613,374,52,'Поединки с боссами    /    B',arenaOpen);
  if(!storageOK)text('Нет доступа к хранилищу. Прогресс только до закрытия окна.',84,700,14,red)
 }
 const DIFF=['Паломник','Рыцарь','Мученик'];
 function difficulty(){
  panel(243,101,794,514);label('I   /   ВЫБОР ОБЕТА',308,159);text('Уровень сложности',307,210,39,cream,'left','serif');
- ['Для знакомства с боем. Враги слабее.','Базовая кампания. Учись уклоняться и парировать.','Враги опаснее. Особенно в окружении.'].forEach((t,i)=>{
+ ['Для знакомства с боем. Враги слабее.','Возвращай здоровье ответом после парирования.','Атаки чаще. Восстановление требует точности.'].forEach((t,i)=>{
   let y=271+i*76;
   button(305,y,190,52,DIFF[i],()=>{let go=()=>{run=fresh(i);opts.diff=i;store(OPT,opts);setMode('brief')};saved?ask('Начать заново и заменить сохранение?',go):go()},i===1);
   block(t,519,y+20,440,16,soft)
@@ -135,7 +136,8 @@ function upgrade(){
   button(x+28,y+214,290,43,(i+1)+'     Принять',()=>choose(i),active,true);
   Object.assign(ui[i],{x,y,w:348,h:282})
  }
- text('Следующий рубеж:  '+CAM[Math.floor((run.level+1)/5)][5+(run.level+1)%5][0]+'     •     Автосохранение после выбора',640,621,17,cream,'center','light')
+ text(run.level%5===3?VOYAGES[S.c][2]:ORDERS[run.level+1][2],640,664,16,ice,'center','light');
+ text('Следующий рубеж:  '+(run.level%5===3?'За Лиру  /  '+VOYAGES[S.c][0]:CAM[Math.floor((run.level+1)/5)][5+(run.level+1)%5][0])+'     •     Автосохранение после выбора',640,621,17,cream,'center','light')
 }
 // JSON contains a compact campaign checkpoint only. No path, profile or
 // account information. Keep only the known primitive fields on input.
@@ -149,6 +151,10 @@ function decodeRecord(source){
  if(!Array.isArray(source.secret)||source.secret.length>6||source.secret.some(x=>!Number.isInteger(x)||x<0||x>5)||new Set(source.secret).size!==source.secret.length)return null;
  if(source.perks.some((x,i)=>!Number.isInteger(x)||x<0||x>PERKS[i][2])||source.perks.reduce((a,b)=>a+b,0)!==r.level)return null;
  if(typeof source.won!=='boolean'||source.won&&r.level!==29||r.bosses!==(source.won?6:Math.floor(r.level/5)))return null;
+ let firstPage=3*Math.floor(r.level/5);
+ r.passages=source.passages??(r.won?18:firstPage);r.choice=source.choice??0;
+ if(!Number.isInteger(r.passages)||r.passages<firstPage||r.passages>firstPage+(r.level%5===4?3:0))return null;
+ if(![0,1,2].includes(r.choice)||r.passages<18&&r.choice!==0||r.won&&r.passages!==18)return null;
  r.secret=source.secret.slice();r.perks=source.perks.slice();r.won=source.won;return r
 }
 saved=decodeRecord(saved);
@@ -184,8 +190,8 @@ function info(){
    ['ПКМ   /   K','Связка трёх ударов цепным клинком. Третий бьёт вокруг.'],
    ['Shift   /   L','Отбей синий удар на вспышке, чтобы оглушить и вернуть броню.'],
    ['Пробел','Рывок в сторону движения. Уходи от красных атак.'],
-   ['E   /   F','Добей подсвеченного врага. Вернётся часть брони и жизни.'],
-   ['Удерживать E','Рядом с убежищем — открыть клетку.'],
+   ['E   /   F','Добей врага ради брони. После блока — ещё и здоровье.'],
+   ['E   /   Tab','E — механизм. Tab — открыть приказ с паузой.'],
    ['Q','Включи ярость при полной шкале: сила, скорость и защита.'],
    ['1   /   2   /   3     •     R','Смена оружия и перезарядка. Запас патронов не ограничен.'],
    ['Esc   /   F1   /   M','Пауза, эта справка и отключение звука.']
@@ -212,23 +218,23 @@ function pause(){
  button(264,254,283,48,'Продолжить',()=>setMode('play'),true);
  button(264,311,283,48,'Управление',openHelp);
  button(264,368,283,48,'Настройки',openOpts);
- button(264,425,283,48,'Начать рубеж заново',()=>ask('Начать этот рубеж с контрольной точки?',resume));
- button(264,482,283,48,'В главное меню',()=>ask('Выйти? Сохранено начало этого рубежа.',()=>setMode('title')));
+ button(264,425,283,48,run.challenge?'Начать поединок заново':'Начать рубеж заново',()=>ask(run.challenge?'Начать поединок сначала?':'Начать этот рубеж с контрольной точки?',run.challenge?()=>arenaStart():resume));
+ button(264,482,283,48,'В главное меню',()=>ask(run.challenge?'Покинуть поединок? Кампания не изменится.':'Выйти? Сохранено начало этого рубежа.',()=>setMode('title')));
  label('УСИЛЕНИЯ',602,144);
  PERKS.forEach((v,i)=>{text(v[0],603,197+34*i,15,perk(i)?cream:soft,'left','light');for(let j=0;j<v[2];j++)rect(893+j*19,192+34*i,14,9,j<perk(i)?gold:'#313540')});
  text('Эхо  '+run.secret.length+' / 6    •    В бою  '+timeFmt(run.game),603,503,17,gold);
  text('Лучшая серия: '+(run.chain||0)+'    •    Уничтожено: '+run.kills,603,533,15,soft,'left','light');
- text(storageOK?'Автосохранение: начало рубежа  '+(run.level+1)+' / 30':'Хранилище недоступно: прогресс до закрытия окна.',266,581,15,soft)
+ text(run.challenge?'Поединок не влияет на сохранение кампании.':storageOK?'Автосохранение: начало рубежа  '+(run.level+1)+' / 30':'Хранилище недоступно: прогресс до закрытия окна.',266,581,15,soft)
 }
 function endScreen(){
  if(mode==='dead'){
-  shade();panel(314,164,652,401);label('РУБЕЖ  '+(run.level+1)+'   /   '+cfg[0].toUpperCase(),640,228,13,gold,'center');text('Обет не окончен',640,291,46,cream,'center','serif');
+  shade();panel(314,164,652,401);label('РУБЕЖ  '+(run.level+1)+'   /   '+cfg[0].toUpperCase(),640,228,13,gold,'center');text(S.front.failed||'Обет не окончен',640,291,46,cream,'center','serif');
   text('Попытка  '+timeFmt(S.time)+'    /    Пало врагов  '+S.levelKills,640,349,17,soft,'center');
-  button(446,401,388,52,'Вернуться в бой   /   Enter',retry,true);button(446,471,388,43,'В меню',()=>setMode('title'),false,true)
+  button(446,401,388,52,'Вернуться в бой   /   Enter',retry,true);button(446,471,388,43,run.challenge?'Выбрать хранителя':'В меню',run.challenge?arenaOpen:()=>setMode('title'),false,true)
  }else if(mode==='won'){
   scenery(4,4,753,clock);rect(0,0,W,H,'#050810ae');panel(211,76,860,578);
   crest(278,148,.94,gold);label('КОНЕЦ КАМПАНИИ    /    '+DIFF[run.diff].toUpperCase(),333,139);
-  text('Утро без эха',268,212,51,cream,'left','serif');block(run.secret.length===6?'Из тишины донёсся знакомый голос. «Я не запись, брат. Я выбрала остаться». Шесть отголосков вспыхнули разом. На мосту Лира встретила его живой.':'Впервые за девять лет колокола умолкли. Вандер снял шлем. Снизу, из порта, доносился детский смех. Ни одна башня не повторила его.',272,280,729,21,cream,1.35,'book');
+  text(run.choice===2?'Хранители имён':'Утро без эха',268,212,51,cream,'left','serif');block(run.secret.length===6?'Из тишины донёсся знакомый голос. «Я не запись, брат. Я выбрала остаться». Шесть отголосков вспыхнули разом. На мосту Лира встретила его живой.':run.choice===2?'К утру Вандер прочёл список вслух. После последнего имени Лира выдохнула: «А теперь ты знаешь, кого мы спасли». Корабли порта ответили один за другим.':'Впервые за девять лет колокола умолкли. Вандер снял шлем. Снизу, из порта, доносился детский смех. Ни одна башня не повторила его.',272,280,729,21,cream,1.35,'book');
   statrow(273,397,'Активное время пройденных рубежей',timeFmt(run.game),729);
   statrow(273,442,'Хранители  /  враги  /  отголоски',run.bosses+' / '+run.kills+' / '+run.secret.length+' из 6',729);
   statrow(273,488,'Добивания  /  парирования  /  поражения',run.finish+' / '+run.parry+' / '+run.falls,729);
@@ -253,8 +259,8 @@ function hud(){
  label(ROM[S.c]+'  /  '+(S.s+1)+'     '+cfg[0].toUpperCase(),1240,31,12,gold,'right');
  let done=S.done>=S.goal;
  let task=S.boss&&S.boss.hp>0?'Одолей хранителя':S.gate?'Пройди в светящиеся врата':done&&S.goal>0?'Уничтожь остатки стаи':TASK[S.kind][0]+(S.goal?'   '+S.done+'/'+S.goal:'');
- text(task,1241,60,19,cream,'right');text('Натиск  '+S.wave+'/'+S.count+'    •    Врагов  '+S.enemies.length+'    •    '+timeFmt(run.game),1240,84,14,soft,'right','light');
- if(S.boss&&S.boss.hp>0){
+ text(orderTitle(),1241,60,18,cream,'right');text((run.challenge?'Поединок':'Натиск  '+S.wave+'/'+S.count)+'    •    Врагов  '+S.enemies.length+'    •    '+timeFmt(run.game),1240,84,14,soft,'right','light');
+ orderBadge();if(S.boss&&S.boss.hp>0){
   let b=S.boss;text(b.name.toUpperCase()+'     /     '+ROM[b.phase],640,30,14,cream,'center','ui',1.2);bar(425,48,430,10,b.hp/b.max,b.color);for(let n of [.33,.68])rect(425+430*n,47,2,12,ink)
  }
  if(S.tagT>0){g.save();g.globalAlpha*=clamp(S.tagT*3,0,1);rect(392,103,496,50,grad(392,0,888,0,'#080d1800','#080d18cc','#080d18e8','#080d18cc','#080d1800'));
@@ -286,10 +292,12 @@ function hud(){
  bar(1006,665,232,9,p.fury?p.fury/(6+.68*perk(5)):p.rage/100,gold);
  text('SHIFT  защита',1005,693,13,p.guardCD?soft:ice);text('ПРОБЕЛ  рывок',1238,693,13,p.rollCD?soft:cream,'right');
  bar(1007,705,88,2,1-p.guardCD/.85,ice);
- bar(1140,705,98,2,1-p.rollCD/(1.05*(1-.12*perk(6))),cream);
+ bar(1140,705,98,2,1-p.rollCD/(1.05*(1-.085*perk(6))),cream);
  let hint='';
  if(S.gate)hint='ВЫХОД   →   держись середины моста';
+ else if(S.front.lock)hint=duelBrief();
  else if(S.toastT>0)hint=S.toast;
+ else if(orderAdvice())hint=orderAdvice();
  else if(S.near&&S.kind==='save')hint='Удерживай E, чтобы освободить пленников';
  else if(S.near&&S.kind==='cart')hint='Не отходи от ковчега   •   '+Math.floor(S.near.value*100)+'%';
  else if(S.near&&S.kind==='charge')hint='Не покидай круг   •   '+Math.floor(S.near.value*100)+'%';
@@ -305,7 +313,7 @@ function hud(){
  }
  if(S.gate)indicator({x:LENGTH-71,z:0},gold,'ВЫХОД');
  else{
-  let next=S.objects.find(a=>!a.done);if(next)indicator(next,gold,'ЦЕЛЬ');
+  let next=hintNode();if(next)indicator(next,gold,'ЦЕЛЬ');
   let off=S.enemies.filter(e=>e.appear<=0);for(let z of [-1,1]){let a=off.filter(e=>(e.x-p.x)*z>0).sort((a,b)=>dist(p,b)-dist(p,a))[0];if(a)indicator(a,red,'')}
  }
  if(mouse.active&&mode==='play'){
@@ -317,20 +325,26 @@ function paint(){
  g=view;g.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);g.globalAlpha=1;
  g.lineJoin='round';ui=[];if(mode==='title')menu();
  else if(mode==='brief')briefing();
+ else if(mode==='arena'||mode==='arenaWon')arenaScreen();
  else if(mode==='won')endScreen();
  else{
-  if(S&&['play','pause','dead','upgrade'].includes(mode)){world();if(mode==='play')hud()}
+  if(S&&['play','pause','dead','upgrade','dispatch'].includes(mode)){if(S.mem)liraPaint();else{world();if(mode==='play')hud()}}
   else {scenery(0,0,733,clock);shade()}
-  if(mode==='pause')pause();if(mode==='upgrade')upgrade();if(mode==='difficulty')difficulty();if(mode==='options'||mode==='help')info();if(mode==='dead'||mode==='ask')endScreen()
+  if(mode==='dispatch')dispatchBook();if(mode==='pause')pause();if(mode==='upgrade')upgrade();if(mode==='difficulty')difficulty();if(mode==='options'||mode==='help')info();if(mode==='dead'||mode==='ask')endScreen()
  }
  canvas.style.cursor=mode==='play'?'none':uiAt(mouse.x,mouse.y)>=0?'pointer':'default'
 }
 function keyDown(code,repeat=false){
  if(repeat)return;
+ if(mode==='title'&&code==='KeyB'){arenaOpen();return}
+ if(mode==='arena'&&/^Digit[1-6]$/.test(code)){arenaChoice=activeMenu=+code.slice(-1)-1;focusMode='keys';sfx('move');return}
+ if(mode==='arena'&&code==='Space'){arenaStart();return}
+ if(code==='Tab'&&mode==='play'){setMode('dispatch');return}
+ if((code==='Tab'||code==='Escape')&&mode==='dispatch'){setMode('play');return}
  if(code==='KeyM'){if(opts.vol){volume=opts.vol;opts.vol=0}else opts.vol=volume||.67;store(OPT,opts);adjustAudio();return}
  if(code==='F1'&&['play','title','brief','pause','help'].includes(mode)){if(mode==='help')setMode(menuBack);else openHelp();return}
  if(code==='Escape'||code==='KeyP'&&['play','pause'].includes(mode)){
-  if(mode==='play')setMode('pause');else if(mode==='pause')setMode('play');else if(['help','options'].includes(mode))setMode(menuBack);else if(mode==='ask')setMode(askAction[2]);else if(['difficulty','brief','dead','won'].includes(mode))setMode('title');return
+  if(mode==='play')setMode('pause');else if(mode==='pause')setMode('play');else if(['help','options'].includes(mode))setMode(menuBack);else if(mode==='ask')setMode(askAction[2]);else if(['difficulty','brief','dead','won','arena','arenaWon'].includes(mode))setMode('title');return
  }
  if(mode==='play'){
  if(code==='KeyJ')mouse.active=false;
@@ -339,7 +353,7 @@ function keyDown(code,repeat=false){
  if(mode==='upgrade'&&['Digit1','Digit2','Digit3'].includes(code)){choose(+code.slice(-1)-1);return}
  if(!ui.length)return;
  if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD'].includes(code)){
-  focusMode='keys';activeMenu=(activeMenu+ui.length+(['ArrowDown','ArrowRight','KeyD','KeyS'].includes(code)?1:-1))%ui.length;sfx('move')
+  focusMode='keys';activeMenu=(activeMenu+ui.length+(['ArrowDown','ArrowRight','KeyD','KeyS'].includes(code)?1:-1))%ui.length;if(mode==='arena'&&activeMenu<6)arenaChoice=activeMenu;sfx('move')
  }else if(code==='Enter'||code==='Space')select(activeMenu)
 }
 function releaseAll(){held={};pressed={};if(mode==='play'){setMode('pause');paint()}}
@@ -349,7 +363,7 @@ window.addEventListener('blur',releaseAll);document.addEventListener('visibility
 for(let n of ['contextmenu','dragstart','selectstart'])window.addEventListener(n,e=>e.preventDefault());
 function position(e){
  let r=canvas.getBoundingClientRect();mouse.x=(e.clientX-r.left)*W/r.width;mouse.y=(e.clientY-r.top)*H/r.height;
- if(mode==='play'){if(!held.KeyJ)mouse.active=true}else{focusMode='mouse';hoverMenu=uiAt(mouse.x,mouse.y)}
+ if(mode==='play'&&!S.mem){if(!held.KeyJ)mouse.active=true}else{focusMode='mouse';hoverMenu=uiAt(mouse.x,mouse.y)}
 }
 canvas.addEventListener('pointermove',position);
 canvas.addEventListener('pointerdown',e=>{
@@ -359,7 +373,7 @@ canvas.addEventListener('pointerdown',e=>{
 });
 window.addEventListener('pointerup',e=>delete held['Mouse'+e.button]);
 window.addEventListener('pointercancel',releaseAll);
-canvas.addEventListener('wheel',e=>{e.preventDefault();if(mode==='play'&&unlock()>1)switchGun((run.gun+(e.deltaY>0?1:-1)+unlock())%unlock())},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(mode==='play'&&!S.mem&&unlock()>1)switchGun((run.gun+(e.deltaY>0?1:-1)+unlock())%unlock())},{passive:false});
 let last=0,acc=0;
 function frame(ts){
  let dt=last?clamp((ts-last)*.001,0,.116):0;last=ts;clock+=dt;

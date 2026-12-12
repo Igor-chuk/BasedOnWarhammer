@@ -385,7 +385,8 @@ function bar(x,y,w,h,t,c,a='#0c101b'){rect(x-1,y-1,w+2,h+2,'#000000ac');rect(x,y
 function world(){
  let t=S.time;tr((Math.random()-.5)*S.shake*opts.shake,(Math.random()-.5)*S.shake*opts.shake);
  scenery(S.c,S.s,S.cam,t);
- const targetsDraw=S.enemies.concat(p,S.objects).sort((a,b)=>a.z-b.z),finisher=canFinish();
+ frontFloor();
+ const targetsDraw=S.enemies.concat(p,S.objects,S.front.z).sort((a,b)=>a.z-b.z),finisher=canFinish();
  if(S.gate){
   let q=proj(LENGTH-70,0);glow(q.x,q.y-80,151,gold,.5);arch(q.x,q.y,110,224,'#fff0af35',gold,3);text('ВЫХОД',q.x,q.y-153,16,cream,'center','ui',1.5);
   for(let i=0;i<3;i++)stroke([q.x-63+i*28,q.y-94,q.x-42+i*28,q.y-73,q.x-63+i*28,q.y-52],cream,4)
@@ -399,6 +400,7 @@ function world(){
  for(let a of targetsDraw){
   let q=proj(a.x,a.z),x=q.x,y=q.y,k=q.k;
   if(x<-134||x>1414)continue;
+  if(a.glyph){markActor(a);continue}
   if(a.kind){prop(a,t);continue}
   let rad=k*a.r;ellipse(x,y+1,rad*1.44,rad*.48,'#01040b9a');ellipse(x,y,rad,rad*.23,'#02040ad6');
   if(a===p){oval(p,43,ice+'9a',null,1.3);knight(p,x,y,k,t);continue}
@@ -411,7 +413,7 @@ function world(){
    ellipse(x,top-23,13,13,ink,c,1.4);arc(x,top-23,17,-PI*.5,-PI*.5+TAU*(1-a.wind/a.windMax),c,3);text(a.dodge?'!':'✦',x,top-22,18,c,'center')}
   if(a===finisher){ rect(x-45,top-41,90,23,gold);text('E • КАЗНЬ',x,top-29,13,ink,'center')}
  }
- helpLocate();
+ helpLocate();frontOver();
  for(let b of S.bullets){let q=proj(b.x,b.z),x=q.x,y=q.y-51*q.k;
  if(b.good){let d=dist(b,p),a=clamp(1-d/256,0,1);
  let meleeDistance=clamp(d/69,0,1);
